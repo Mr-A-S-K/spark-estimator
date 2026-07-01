@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Spark Estimator"/>
+<meta name="theme-color" content="#0F1923"/>
+<title>Spark Estimator</title>
+<!-- Single-file submission: persistence is localStorage-based and does not rely on a service worker. -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+  *{-webkit-tap-highlight-color:transparent;box-sizing:border-box;}
+  html,body{height:100%;overscroll-behavior:none;margin:0;}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0F1923;color:#E8EDF2;}
+  input[type=number]::-webkit-inner-spin-button,
+  input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0;}
+  input[type=number]{-moz-appearance:textfield;}
+  .scroll-y{overflow-y:auto;-webkit-overflow-scrolling:touch;}
+  .scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+  .scroll-x::-webkit-scrollbar{display:none;}
+  .safe-b{padding-bottom:max(16px,env(safe-area-inset-bottom));}
+  .pt-safe{padding-top:max(0px,env(safe-area-inset-top));}
+  /* Sidebar */
+  #sidebar{transition:transform .26s cubic-bezier(.4,0,.2,1);}
+  /* Amber accent */
+  .accent{color:#F59E0B;}
+  .bg-accent{background:#F59E0B;}
+  .border-accent{border-color:#F59E0B;}
+  /* Cards */
+  .card{background:#1A2535;border-radius:14px;}
+  .card-inner{background:#1E2D40;border-radius:10px;}
+  /* Checkbox style */
+  .cb-wrap{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:10px;cursor:pointer;transition:background .15s;}
+  .cb-wrap:active{background:#243347;}
+  .cb-box{width:22px;height:22px;border-radius:6px;border:2px solid #3A4F68;background:#0F1923;flex-shrink:0;margin-top:1px;display:flex;align-items:center;justify-content:center;transition:all .15s;}
+  .cb-box.checked{background:#F59E0B;border-color:#F59E0B;}
+  /* Progress bar */
+  .prog-track{background:#1A2535;border-radius:99px;height:6px;}
+  .prog-fill{background:linear-gradient(90deg,#F59E0B,#FBBF24);border-radius:99px;height:6px;transition:width .4s ease;}
+  /* Tab bar */
+  .tab{padding:8px 14px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap;transition:all .15s;color:#6B8099;}
+  .tab.active{background:#F59E0B;color:#0F1923;}
+  /* Section header */
+  .sec-hdr{display:flex;align-items:center;justify-content:space-between;padding:13px 14px;cursor:pointer;user-select:none;}
+  .sec-hdr:active{background:#1E2D40;}
+  /* Qty input */
+  .qty-input{width:60px;background:#0F1923;border:1.5px solid #3A4F68;border-radius:8px;color:#E8EDF2;font-size:15px;padding:6px 8px;text-align:right;outline:none;transition:border-color .15s;}
+  .qty-input:focus{border-color:#F59E0B;}
+  /* Cost badge */
+  .cost-chip{font-size:11px;color:#6B8099;background:#111C29;border-radius:6px;padding:2px 6px;}
+  /* Deal analyzer */
+  .deal-input{background:#0F1923;border:1.5px solid #3A4F68;border-radius:10px;color:#E8EDF2;font-size:16px;padding:10px 14px;width:100%;outline:none;transition:border-color .15s;}
+  .deal-input:focus{border-color:#F59E0B;}
+  /* Pill rooms */
+  .room-pill{padding:7px 14px;border-radius:99px;font-size:13px;font-weight:600;border:1.5px solid #3A4F68;color:#6B8099;cursor:pointer;white-space:nowrap;transition:all .15s;}
+  .room-pill.active{border-color:#F59E0B;color:#F59E0B;background:#F59E0B22;}
+  /* Modal */
+  #modal-wrap,#photo-modal-wrap{display:none;position:fixed;inset:0;z-index:80;align-items:center;justify-content:center;padding:20px;}
+  #modal-wrap.open,#photo-modal-wrap.open{display:flex;}
+  /* Toast */
+  #toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(20px);background:#F59E0B;color:#0F1923;font-weight:700;font-size:13px;padding:10px 20px;border-radius:99px;opacity:0;transition:all .3s;pointer-events:none;z-index:999;white-space:nowrap;}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  /* Photo thumb */
+  .photo-thumb{width:70px;height:70px;object-fit:cover;border-radius:8px;border:2px solid #3A4F68;}
+  .field-input,.field-textarea{width:100%;background:#0F1923;border:1.5px solid #3A4F68;border-radius:10px;color:#E8EDF2;font-size:15px;padding:10px 12px;outline:none;transition:border-color .15s;}
+  .field-input:focus,.field-textarea:focus{border-color:#F59E0B;}
+  .field-textarea{min-height:84px;resize:vertical;}
+  .brand-mark{width:30px;height:30px;border-radius:8px;background:#F59E0B;color:#0F1923;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;letter-spacing:0;}
+  .save-dot{width:7px;height:7px;border-radius:999px;background:#22C55E;display:inline-block;}
+  /* Swipe animation */
+  @keyframes slideUp{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:none;}}
+  .slide-up{animation:slideUp .22s ease both;}
+  /* Bottom sheet */
+  .sheet{background:#141F2C;border-radius:20px 20px 0 0;padding:0 0 env(safe-area-inset-bottom);}
+  .sheet-handle{width:36px;height:4px;background:#3A4F68;border-radius:99px;margin:12px auto 0;}
+</style>
+</head>
+<body>
+
+<!-- OVERLAY -->
+<div id="overlay" class="fixed inset-0 bg-black/60 z-40 hidden" onclick="closeSidebar()"></div>
+
+<!-- SIDEBAR -->
+<div id="sidebar" class="fixed top-0 left-0 h-full w-72 z-50 flex flex-col -translate-x-full" style="background:#0D1620">
+  <div class="pt-safe px-5 pb-4 flex-shrink-0" style="background:#141F2C">
+    <div class="flex items-center justify-between mt-4">
+      <span class="font-bold text-base tracking-wide">Projects</span>
+      <button onclick="closeSidebar()" class="text-gray-400 text-xl leading-none p-1">✕</button>
+    </div>
+  </div>
+  <div id="sidebar-list" class="flex-1 scroll-y px-3 py-2"></div>
+  <div class="p-4 border-t border-white/5 flex-shrink-0">
+    <button onclick="newProject()" class="w-full py-3.5 rounded-xl bg-accent text-gray-900 font-bold text-sm">+ New Project</button>
+  </div>
+</div>
+
+<!-- SETTINGS SHEET -->
+<div id="settings-overlay" class="fixed inset-0 bg-black/60 z-[60] hidden" onclick="closeSettings()"></div>
+<div id="settings-sheet" class="fixed inset-x-0 bottom-0 z-[61] translate-y-full transition-transform duration-300 sheet">
+  <div class="sheet-handle"></div>
+  <div class="px-5 pt-5 pb-2 flex justify-between items-center">
+    <h2 class="font-bold text-lg">Settings</h2>
+    <button onclick="closeSettings()" class="text-gray-400 text-xl p-1">✕</button>
+  </div>
+  <div class="px-5 pb-6 scroll-y" style="max-height:70vh">
+    <div class="mb-6">
+      <h3 class="font-bold mb-3">Project Info</h3>
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs font-semibold mb-1.5 block" style="color:#9CB3CC">Property Address</label>
+          <input id="project-address" class="field-input" type="text" placeholder="123 Main St" oninput="updateProjectInfo('address',this.value)"/>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-semibold mb-1.5 block" style="color:#9CB3CC">Inspector</label>
+            <input id="project-inspector" class="field-input" type="text" placeholder="Name" oninput="updateProjectInfo('inspector',this.value)"/>
+          </div>
+          <div>
+            <label class="text-xs font-semibold mb-1.5 block" style="color:#9CB3CC">Inspection Date</label>
+            <input id="project-date" class="field-input" type="date" oninput="updateProjectInfo('inspectionDate',this.value)"/>
+          </div>
+        </div>
+        <div>
+          <label class="text-xs font-semibold mb-1.5 block" style="color:#9CB3CC">Occupancy Status</label>
+          <select id="project-occupancy" class="field-input" onchange="updateProjectInfo('occupancy',this.value)">
+            <option value="">Select status</option>
+            <option>Vacant</option>
+            <option>Owner occupied</option>
+            <option>Tenant occupied</option>
+            <option>Unknown</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs font-semibold mb-1.5 block" style="color:#9CB3CC">General Notes</label>
+          <textarea id="project-notes" class="field-textarea" placeholder="Walkthrough notes, access issues, scope assumptions..." oninput="updateProjectInfo('notes',this.value)"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="pt-5 border-t border-white/5">
+    <h3 class="font-bold mb-3">Pricing</h3>
+    <p class="text-sm text-gray-400 mb-4">Advanced: upload an override CSV using app item IDs. Columns: <code class="bg-white/10 px-1 rounded text-xs">id, cost</code></p>
+    <div id="price-status" class="mb-4 px-4 py-3 rounded-xl text-sm" style="background:#1A2535;color:#6B8099">Using default prices</div>
+    <label class="w-full block cursor-pointer mb-3">
+      <span class="block w-full py-3.5 rounded-xl bg-accent text-gray-900 font-bold text-sm text-center">Upload Price CSV</span>
+      <input type="file" accept=".csv,.CSV" id="price-csv-input" class="hidden"/>
+    </label>
+    <button id="reset-prices-btn" onclick="resetPrices()" class="hidden w-full py-3 rounded-xl text-sm font-semibold border-2" style="color:#EF4444;border-color:#EF444433">Reset to Default Prices</button>
+    </div>
+    <div class="mt-6 pt-5 border-t border-white/5">
+      <h3 class="font-bold mb-3">Danger Zone</h3>
+      <button onclick="deleteProject()" class="w-full py-3 rounded-xl text-sm font-semibold border-2" style="color:#EF4444;border-color:#EF444433">Delete Current Project</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div id="modal-wrap" onclick="if(event.target===this)closeModal()">
+  <div class="w-full max-w-sm rounded-2xl p-6" style="background:#1A2535">
+    <h3 id="modal-title" class="font-bold text-lg mb-4">Rename</h3>
+    <input id="modal-input" type="text" class="w-full rounded-xl px-4 py-3 text-base mb-4 outline-none" style="background:#0F1923;border:1.5px solid #3A4F68;color:#E8EDF2"
+      onkeydown="if(event.key==='Enter')confirmModal();if(event.key==='Escape')closeModal()"/>
+    <div class="flex gap-3">
+      <button onclick="closeModal()" class="flex-1 py-3 rounded-xl font-semibold text-sm" style="border:1.5px solid #3A4F68;color:#9CB3CC">Cancel</button>
+      <button onclick="confirmModal()" class="flex-1 py-3 rounded-xl font-bold text-sm bg-accent text-gray-900">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- PHOTO MODAL -->
+<div id="photo-modal-wrap" onclick="if(event.target===this)closePhotoModal()" style="background:rgba(0,0,0,.85)">
+  <div class="w-full max-w-lg relative">
+    <img id="photo-modal-img" src="" class="w-full rounded-xl" style="max-height:80vh;object-fit:contain"/>
+    <button onclick="closePhotoModal()" class="absolute top-3 right-3 bg-black/60 rounded-full w-9 h-9 flex items-center justify-center text-white">✕</button>
+    <div id="photo-modal-serial" class="mt-3 p-3 rounded-xl text-sm" style="background:#1A2535"></div>
+    <div class="mt-3 p-3 rounded-xl text-sm" style="background:#1A2535">
+      <div class="grid grid-cols-2 gap-3">
+        <input id="photo-meta-serial" class="field-input" type="text" placeholder="Serial #" oninput="updateOpenPhotoMeta('serial',this.value)"/>
+        <input id="photo-meta-model" class="field-input" type="text" placeholder="Model #" oninput="updateOpenPhotoMeta('model',this.value)"/>
+        <input id="photo-meta-mfg" class="field-input" type="text" placeholder="Mfg date" oninput="updateOpenPhotoMeta('mfgDate',this.value)"/>
+        <input id="photo-meta-note" class="field-input" type="text" placeholder="Equipment note" oninput="updateOpenPhotoMeta('note',this.value)"/>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- APP ROOT -->
+<div id="app" class="flex flex-col h-screen"></div>
+
+<script>
+// ============================================================
+// PRICE DATA
+// ============================================================
+const DEFAULT_ITEMS = {
+  // Interior / General
+  'ig-01':{name:'Refinish Hardwood Floor',cost:2.35,unit:'sqft',group:'Flooring'},
+  'ig-02':{name:'New Hardwoods 1.5"',cost:10.00,unit:'sqft',group:'Flooring'},
+  'ig-03':{name:'New Hardwoods 2"',cost:4.75,unit:'sqft',group:'Flooring'},
+  'ig-04':{name:'Hardwood Splicing',cost:8.40,unit:'sqft',group:'Flooring'},
+  'ig-05':{name:'Vinyl Plank',cost:2.50,unit:'sqft',group:'Flooring'},
+  'ig-06':{name:'Carpet',cost:1.90,unit:'sqft',group:'Flooring'},
+  'ig-07':{name:'Interior Paint — 2 Tone',cost:2.95,unit:'sqft',group:'Paint & Wall Repair'},
+  'ig-08':{name:'Drywall Repair',cost:900.00,unit:'1,000 sqft',group:'Paint & Wall Repair'},
+  'ig-09':{name:'Wallpaper Removal',cost:250.00,unit:'room',group:'Paint & Wall Repair'},
+  'ig-10':{name:'Interior Door — Hollow Slab',cost:125.00,unit:'ea.',group:'Doors'},
+  'ig-11':{name:'Interior Door Hardware (Knob + Hinges + Labor)',cost:25.00,unit:'ea.',group:'Doors'},
+  'ig-12':{name:'Bifold Door with Framing',cost:400.00,unit:'ea.',group:'Doors'},
+  'ig-13':{name:'Interior Door — Pre-hung',cost:200.00,unit:'ea.',group:'Doors'},
+  'ig-14':{name:'Front Entry Door',cost:475.00,unit:'ea.',group:'Doors'},
+  'ig-15':{name:'Front Entry Door Hardware',cost:80.00,unit:'ea.',group:'Doors'},
+  'ig-16':{name:'Exterior Door Hardware',cost:75.00,unit:'handle',group:'Doors'},
+  'ig-17':{name:'Exterior Insulated Side Door (Installed)',cost:500.00,unit:'ea.',group:'Doors'},
+  'ig-18':{name:'Sliding Glass Door',cost:1025.00,unit:'ea.',group:'Doors'},
+  'ig-19':{name:'Trim Out (Casing, Crown, Baseboard)',cost:3.75,unit:'LF',group:'Doors'},
+  'ig-20':{name:'MISC / Punch List',cost:2650.00,unit:'flat',group:'Paint & Wall Repair'},
+  'ig-21':{name:'Finish Out Labor',cost:1350.00,unit:'flat',group:'Paint & Wall Repair'},
+  'ig-22':{name:'Light Fixtures',cost:70.00,unit:'100 sqft',group:'Paint & Wall Repair'},
+  'ig-23':{name:'Bedbug Spray / Heat Treat',cost:475.00,unit:'ea.',group:'Pest Control'},
+  'ig-24':{name:'Termite Treatment',cost:650.00,unit:'ea.',group:'Pest Control'},
+  'ig-25':{name:'Demo',cost:1375.00,unit:'variable',group:'Paint & Wall Repair'},
+  'ig-26':{name:'Haul Off',cost:725.00,unit:'load',group:'Paint & Wall Repair'},
+  'ig-27':{name:'Final Cleaning',cost:325.00,unit:'flat',group:'Paint & Wall Repair'},
+  'ig-28':{name:'Staging',cost:0.90,unit:'sqft',group:'Paint & Wall Repair'},
+  // Kitchen
+  'kt-01':{name:'Hinges and Pulls',cost:275.00,unit:'kitchen',group:'Cabinets'},
+  'kt-02':{name:'Cabinets Uppers',cost:125.00,unit:'LF',group:'Cabinets'},
+  'kt-03':{name:'Cabinets Lowers',cost:150.00,unit:'LF',group:'Cabinets'},
+  'kt-04':{name:'Cabinet Door Faces Only',cost:80.00,unit:'door',group:'Cabinets'},
+  'kt-05':{name:'Cabinets (Labor & Paint)',cost:1100.00,unit:'kitchen',group:'Cabinets'},
+  'kt-06':{name:'Granite + 4" Splash Guard',cost:40.00,unit:'LF',group:'Countertops & Tile'},
+  'kt-07':{name:'Backsplash',cost:725.00,unit:'house',group:'Countertops & Tile'},
+  'kt-08':{name:'Misc Woodwork',cost:500.00,unit:'variable',group:'Countertops & Tile'},
+  'kt-09':{name:'Tile — Large Areas',cost:6.45,unit:'sqft',group:'Countertops & Tile'},
+  'kt-10':{name:'Tile — Small Areas',cost:10.00,unit:'sqft',group:'Countertops & Tile'},
+  'kt-11':{name:'Undermount Kitchen Sink',cost:325.00,unit:'ea.',group:'Appliances'},
+  'kt-12':{name:'Microwave / Hood',cost:500.00,unit:'ea.',group:'Appliances'},
+  'kt-13':{name:'Range',cost:725.00,unit:'ea.',group:'Appliances'},
+  'kt-14':{name:'Wall Oven',cost:1075.00,unit:'ea.',group:'Appliances'},
+  'kt-15':{name:'Cooktop',cost:550.00,unit:'ea.',group:'Appliances'},
+  'kt-16':{name:'Dishwasher',cost:575.00,unit:'ea.',group:'Appliances'},
+  'kt-17':{name:'Fridge',cost:1175.00,unit:'ea.',group:'Appliances'},
+  // Bathroom (per-instance)
+  'ba-01':{name:'Granite ($/LF)',cost:35.00,unit:'LF',group:'Vanity & Countertop'},
+  'ba-02':{name:'New Bottom Vanity',cost:125.00,unit:'LF',group:'Vanity & Countertop'},
+  'ba-03':{name:'Home Depot Vanity w/ Sink (18")',cost:225.00,unit:'ea.',group:'Vanity & Countertop'},
+  'ba-04':{name:'Toilet',cost:150.00,unit:'ea.',group:'Vanity & Countertop'},
+  'ba-05':{name:'Tile — Large Areas',cost:5.80,unit:'sqft',group:'Tile'},
+  'ba-06':{name:'Tile — Small Areas',cost:10.00,unit:'sqft',group:'Tile'},
+  'ba-07':{name:'Reglaze Tub or Chemical Clean',cost:350.00,unit:'ea.',group:'Tub & Shower'},
+  'ba-08':{name:'Reglaze Tub + Surround',cost:750.00,unit:'ea.',group:'Tub & Shower'},
+  'ba-09':{name:'Reglaze Shower',cost:1325.00,unit:'ea.',group:'Tub & Shower'},
+  'ba-10':{name:'Tiled Shower Tear Out + Tile Install',cost:3100.00,unit:'ea.',group:'Tub & Shower'},
+  'ba-11':{name:'Tub Tile Surround Tear Out + Tile Install (incl. tub)',cost:2250.00,unit:'ea.',group:'Tub & Shower'},
+  'ba-12':{name:'Shower Plastic Insert Tear Out + New Insert',cost:825.00,unit:'ea.',group:'Tub & Shower'},
+  'ba-13':{name:'Tub Tear Out + New Insert & Tub',cost:1575.00,unit:'ea.',group:'Tub & Shower'},
+  'ba-14':{name:'Undermount Sink',cost:150.00,unit:'ea.',group:'Vanity & Countertop'},
+  'ba-15':{name:'Mirror',cost:200.00,unit:'ea.',group:'Vanity & Countertop'},
+  'ba-16':{name:'HVL (needed if no window)',cost:275.00,unit:'ea.',group:'Vanity & Countertop'},
+  // Systems & Structure
+  'as-01':{name:'Furnace',cost:3350.00,unit:'ea.',group:'HVAC',hasYear:true},
+  'as-02':{name:'Condensing Unit',cost:3300.00,unit:'ea.',group:'HVAC',hasYear:true},
+  'as-03':{name:'Package Unit',cost:4700.00,unit:'ea.',group:'HVAC'},
+  'as-04':{name:'A-Coil (if no condensing unit)',cost:1625.00,unit:'ea.',group:'HVAC'},
+  'as-05':{name:'Ducting (if NO HVAC)',cost:3200.00,unit:'ea.',group:'HVAC'},
+  'as-06':{name:'Duct Cleaning — Floor Vents',cost:550.00,unit:'ea.',group:'HVAC'},
+  'as-07':{name:'Window Unit Replacement 220',cost:575.00,unit:'ea.',group:'HVAC'},
+  'as-08':{name:'Hot Water Heater w/ Expansion Tank',cost:1425.00,unit:'ea.',group:'HVAC',hasYear:true},
+  'as-09':{name:'Hot Water Heater Expansion Tank Only',cost:200.00,unit:'ea.',group:'HVAC'},
+  'as-10':{name:'Switches / Outlets',cost:1400.00,unit:'house',group:'Electrical'},
+  'as-11':{name:'Standard Electrical',cost:1650.00,unit:'house',group:'Electrical'},
+  'as-12':{name:'Subfloor',cost:8.20,unit:'sqft',group:'Structural'},
+  'as-13':{name:'Framing',cost:950.00,unit:'variable',group:'Structural'},
+  'as-14':{name:'Structural (Pier)',cost:375.00,unit:'pier',group:'Structural'},
+  'as-15':{name:'Structural Foam Injection',cost:5.85,unit:'sqft of affected area',group:'Structural'},
+  'as-16':{name:'Roof',cost:1100.00,unit:'225 sqft L&M',group:'Structural'},
+  'as-17':{name:'Plumbing',cost:1000.00,unit:'variable',group:'Structural'},
+  'as-18':{name:'Electrical Panel Swap to 200A',cost:2350.00,unit:'ea.',group:'Electrical'},
+  'as-19':{name:'Full Electrical Rewire (to Studs)',cost:5.65,unit:'sqft',group:'Electrical'},
+  'as-20':{name:'Full Electrical Rewire (leaving Drywall)',cost:9.15,unit:'sqft',group:'Electrical'},
+  'as-21':{name:'Wall Insulation (to Studs)',cost:1.20,unit:'sqft',group:'Insulation & Drywall'},
+  'as-22':{name:'Attic Insulation',cost:1225.00,unit:'1,600 sqft house',group:'Insulation & Drywall'},
+  'as-23':{name:'New Drywall to Studs (L&M)',cost:5.20,unit:'sqft',group:'Insulation & Drywall'},
+  'as-24':{name:'Aluminum Wiring',cost:2450.00,unit:'variable',group:'Electrical'},
+  // Exterior
+  'ex-01':{name:'Fence Repair — Chain Link / Wood Gate',cost:225.00,unit:'variable',group:'Fence'},
+  'ex-02':{name:'Fence Repair — Chain Link',cost:275.00,unit:'LF',group:'Fence'},
+  'ex-03':{name:'Fence Repair — Privacy 6ft',cost:30.00,unit:'LF',group:'Fence'},
+  'ex-04':{name:'Landscaping',cost:450.00,unit:'variable',group:'Siding'},
+  'ex-05':{name:'Vinyl Siding (10\'x10\')',cost:300.00,unit:'square',group:'Siding'},
+  'ex-06':{name:'Tuck Pointing',cost:225.00,unit:'variable',group:'Siding'},
+  'ex-07':{name:'Exterior Paint',cost:2.60,unit:'sqft',group:'Siding'},
+  'ex-08':{name:'Exterior Wood Repair',cost:525.00,unit:'variable',group:'Siding'},
+  'ex-09':{name:'Siding Repair (10\'x10\')',cost:975.00,unit:'section',group:'Siding'},
+  'ex-10':{name:'Tree Trimming',cost:450.00,unit:'variable',group:'Trees'},
+  'ex-11':{name:'Tree Removal (w/o stump)',cost:1450.00,unit:'tree',group:'Trees'},
+  'ex-12':{name:'Stump Grinding',cost:250.00,unit:'stump',group:'Trees'},
+  'ex-13':{name:'Aluminum Window Paint (Int/Ext)',cost:700.00,unit:'house',group:'Windows'},
+  'ex-14':{name:'Windows (3x5 sash)',cost:425.00,unit:'ea.',group:'Windows'},
+  'ex-15':{name:'Window Repair — Non-Insulated (6x6+)',cost:35.00,unit:'sf',group:'Windows'},
+  'ex-16':{name:'Window Repair — Insulated (6x6+)',cost:40.00,unit:'sf',group:'Windows'},
+  'ex-17':{name:'Aluminum Framed Window Pane',cost:100.00,unit:'pane',group:'Windows'},
+  'ex-18':{name:'Guttering',cost:4.15,unit:'LF',group:'Siding'},
+  'ex-19':{name:'Concrete w/ Demo',cost:200.00,unit:'sqft',group:'Siding'},
+  'ex-20':{name:'Mowing (summer, every 2 weeks)',cost:45.00,unit:'mowing',group:'Siding'},
+  'ex-21':{name:'Garage Door — 1 Car',cost:975.00,unit:'ea.',group:'Garage'},
+  'ex-22':{name:'Garage Door — 2 Car (Installed)',cost:1225.00,unit:'ea.',group:'Garage'},
+  'ex-23':{name:'Garage Conversion',cost:8850.00,unit:'ea.',group:'Garage'},
+};
+
+// Section → group → item ids
+const SECTIONS = [
+  {
+    id:'interior', label:'Interior',
+    groups:[
+      {id:'Flooring',   ids:['ig-01','ig-02','ig-03','ig-04','ig-05','ig-06']},
+      {id:'Paint & Wall Repair', ids:['ig-07','ig-08','ig-09','ig-20','ig-21','ig-22','ig-25','ig-26','ig-27','ig-28']},
+      {id:'Doors',      ids:['ig-10','ig-11','ig-12','ig-13','ig-14','ig-15','ig-16','ig-17','ig-18','ig-19']},
+      {id:'Pest Control',ids:['ig-23','ig-24']},
+    ]
+  },
+  {
+    id:'kitchen', label:'Kitchen',
+    groups:[
+      {id:'Cabinets',         ids:['kt-01','kt-02','kt-03','kt-04','kt-05']},
+      {id:'Countertops & Tile',ids:['kt-06','kt-07','kt-08','kt-09','kt-10']},
+      {id:'Appliances',       ids:['kt-11','kt-12','kt-13','kt-14','kt-15','kt-16','kt-17']},
+    ]
+  },
+  {
+    id:'bathrooms', label:'Bathrooms', type:'rooms',
+    roomPrefix:'ba',
+    groups:[
+      {id:'Vanity & Countertop', ids:['ba-01','ba-02','ba-03','ba-04','ba-14','ba-15','ba-16']},
+      {id:'Tub & Shower',        ids:['ba-07','ba-08','ba-09','ba-10','ba-11','ba-12','ba-13']},
+      {id:'Tile',                ids:['ba-05','ba-06']},
+    ]
+  },
+  {
+    id:'systems', label:'Systems',
+    groups:[
+      {id:'HVAC',             ids:['as-01','as-02','as-03','as-04','as-05','as-06','as-07','as-08','as-09']},
+      {id:'Electrical',       ids:['as-10','as-11','as-18','as-19','as-20','as-24']},
+      {id:'Structural',       ids:['as-12','as-13','as-14','as-15','as-16','as-17']},
+      {id:'Insulation & Drywall', ids:['as-21','as-22','as-23']},
+    ]
+  },
+  {
+    id:'exterior', label:'Exterior',
+    groups:[
+      {id:'Fence',   ids:['ex-01','ex-02','ex-03']},
+      {id:'Siding',  ids:['ex-04','ex-05','ex-06','ex-07','ex-08','ex-09','ex-18','ex-19','ex-20']},
+      {id:'Windows', ids:['ex-13','ex-14','ex-15','ex-16','ex-17']},
+      {id:'Garage',  ids:['ex-21','ex-22','ex-23']},
+      {id:'Trees',   ids:['ex-10','ex-11','ex-12']},
+    ]
+  },
+  {id:'deal', label:'Deal Analyzer'},
+];
+
+// ============================================================
+// STATE
+// ============================================================
+let G = {
+  projectId: null,
+  projectName: 'New Estimate',
+  projectInfo: {address:'', inspector:'', inspectionDate:'', occupancy:'', notes:''},
+  activeSection: 0,
+  expandedGroups: {},   // groupKey -> bool
+  items: {},            // itemId -> {checked, qty, year, costOverride}
+  rooms: [],            // [{id, label, type}]  type: 'bathroom'|'bedroom'|'living'
+  activeRoom: 0,
+  photos: {},           // itemId -> [{dataUrl, name, serial, model, mfgDate, note}]
+  deal: {arv:0, purchase:0, holding:0, other:0},
+  customItems: [],      // [{id, name, cost, unit, section, group}]
+  deletedItems: [],     // item ids removed globally
+  priceOverrides: {},   // id -> cost (global)
+};
+
+const EMPTY_PROJECT_INFO = {address:'', inspector:'', inspectionDate:'', occupancy:'', notes:''};
+
+function getItemCost(id) {
+  const po = G.priceOverrides[id];
+  if (po !== undefined) return po;
+  const ci = G.customItems.find(x=>x.id===id);
+  if (ci) return ci.cost;
+  return (DEFAULT_ITEMS[id]||{cost:0}).cost;
+}
+
+function calcLine(id, qty, costOverride) {
+  const cost = costOverride !== undefined ? costOverride : getItemCost(id);
+  const q = parseFloat(qty)||0;
+  return cost * q;
+}
+
+function allGroups() {
+  // Returns [{sectionId, groupId, itemIds}] including room instances
+  const result = [];
+  for (const sec of SECTIONS) {
+    if (sec.id==='deal') continue;
+    if (sec.type==='rooms') {
+      for (const room of G.rooms) {
+        for (const grp of sec.groups) {
+          result.push({sectionId:sec.id, groupId:`${room.id}::${grp.id}`, itemIds: getVisibleGroupItemIds(grp, room.id).map(i=>`${room.id}::${i}`)});
+        }
+      }
+    } else {
+      for (const grp of sec.groups) {
+        result.push({sectionId:sec.id, groupId:`${sec.id}::${grp.id}`, itemIds: getVisibleGroupItemIds(grp, null)});
+      }
+    }
+  }
+  return result;
+}
+
+function itemBelongsInRoom(id, roomId) {
+  const ci = G.customItems.find(x=>x.id===id);
+  return !ci || !ci.roomId || ci.roomId===roomId;
+}
+
+function getVisibleGroupItemIds(grp, roomId) {
+  return grp.ids.filter(id => !G.deletedItems.includes(id) && (!roomId || itemBelongsInRoom(id, roomId)));
+}
+
+function calcProgress() {
+  const groups = allGroups();
+  const total = groups.length;
+  if (!total) return 0;
+  const done = groups.filter(g => {
+    const noAction = G.items[`${g.groupId}::__nan`];
+    if (noAction?.checked) return true;
+    return g.itemIds.some(id => G.items[id]?.checked);
+  }).length;
+  return total ? Math.round(done/total*100) : 0;
+}
+
+function calcTotal() {
+  let t = 0;
+  for (const [id, st] of Object.entries(G.items)) {
+    if (id.endsWith('::__nan')) continue;
+    if (st.checked) t += calcLine(id.includes('::') ? id.split('::').pop() : id, st.qty, st.costOverride);
+  }
+  return t;
+}
+
+function fmt(n) {
+  return '$' + Math.round(n).toLocaleString('en-US');
+}
+
+function fmtDec(n) {
+  return n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+}
+
+// ============================================================
+// PERSISTENCE
+// ============================================================
+const LS_PROJECTS = 'spark_projects_v1';
+const LS_PRICES   = 'spark_prices_v1';
+let _lastSavedAt = null;
+
+function saveProjects() {
+  const all = loadAllProjects();
+  const idx = all.findIndex(p=>p.id===G.projectId);
+  const snap = {id:G.projectId, name:G.projectName, projectInfo:G.projectInfo, activeSection:G.activeSection,
+    expandedGroups:G.expandedGroups, items:G.items, rooms:G.rooms, activeRoom:G.activeRoom,
+    photos:G.photos, deal:G.deal, customItems:G.customItems, deletedItems:G.deletedItems,
+    updatedAt:Date.now()};
+  if (idx>=0) all[idx]=snap; else all.unshift(snap);
+  try {
+    localStorage.setItem(LS_PROJECTS, JSON.stringify(all));
+    _lastSavedAt = new Date();
+    updateSaveStatus();
+  } catch(e){
+    toast('Save failed - storage may be full');
+  }
+}
+
+let _saveTimer;
+function scheduleSave() {
+  setSaveStatus('Saving...');
+  clearTimeout(_saveTimer);
+  _saveTimer=setTimeout(saveProjects,400);
+}
+
+function setSaveStatus(text) {
+  const el=document.getElementById('save-status');
+  if (el) el.innerHTML = `<span class="save-dot"></span> ${escHtml(text)}`;
+}
+
+function updateSaveStatus() {
+  if (!_lastSavedAt) return;
+  setSaveStatus('Saved');
+}
+
+function loadAllProjects() {
+  try { return JSON.parse(localStorage.getItem(LS_PROJECTS)||'[]'); } catch{ return []; }
+}
+
+function loadProject(snap) {
+  G.projectId    = snap.id;
+  G.projectName  = snap.name;
+  G.projectInfo  = {...EMPTY_PROJECT_INFO, ...(snap.projectInfo||{})};
+  G.activeSection= snap.activeSection||0;
+  G.expandedGroups=snap.expandedGroups||{};
+  G.items        = snap.items||{};
+  G.rooms        = snap.rooms||[{id:'bath_1',label:'Bathroom 1',type:'bathroom'},{id:'bath_2',label:'Bathroom 2',type:'bathroom'}];
+  G.activeRoom   = snap.activeRoom||0;
+  G.photos       = snap.photos||{};
+  G.deal         = snap.deal||{arv:0,purchase:0,holding:0,other:0};
+  G.customItems  = snap.customItems||[];
+  G.deletedItems = snap.deletedItems||[];
+  rebuildCustomItemsIntoSections();
+  ensureItemStates();
+}
+
+// Rehydrates project-specific custom items into the static section/group config.
+function rebuildCustomItemsIntoSections() {
+  for (const sec of SECTIONS) {
+    if (!sec.groups) continue;
+    for (const grp of sec.groups) {
+      grp.ids = grp.ids.filter(id => !String(id).startsWith('custom_'));
+    }
+  }
+  for (const item of G.customItems) {
+    const sec = SECTIONS.find(s=>s.id===item.section);
+    const grp = sec?.groups?.find(g=>g.id===item.group);
+    if (grp && !grp.ids.includes(item.id)) grp.ids.push(item.id);
+  }
+}
+
+function ensureItemStates() {
+  // Make sure every known item has a state entry
+  for (const sec of SECTIONS) {
+    if (sec.id==='deal') continue;
+    if (sec.type==='rooms') {
+      for (const room of G.rooms) {
+        for (const grp of sec.groups) {
+          const nanKey = `${room.id}::${grp.id}::__nan`;
+          if (!G.items[nanKey]) G.items[nanKey]={checked:false,qty:'1'};
+          for (const id of grp.ids) {
+            const key = `${room.id}::${id}`;
+            if (!G.items[key]) G.items[key]={checked:false,qty:''};
+          }
+        }
+      }
+    } else {
+      for (const grp of sec.groups) {
+        const nanKey = `${sec.id}::${grp.id}::__nan`;
+        if (!G.items[nanKey]) G.items[nanKey]={checked:false,qty:'1'};
+        for (const id of grp.ids) {
+          if (!G.items[id]) G.items[id]={checked:false,qty:''};
+        }
+      }
+    }
+  }
+}
+
+function loadPrices() {
+  try { G.priceOverrides = JSON.parse(localStorage.getItem(LS_PRICES)||'{}'); } catch{ G.priceOverrides={}; }
+}
+
+function savePrices() {
+  try { localStorage.setItem(LS_PRICES, JSON.stringify(G.priceOverrides)); } catch{}
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function render() {
+  const app = document.getElementById('app');
+  const sec = SECTIONS[G.activeSection];
+  const prog = calcProgress();
+  const total = calcTotal();
+
+  // Sidebar list
+  renderSidebar();
+
+  app.innerHTML = `
+    <!-- HEADER -->
+    <div class="flex-shrink-0 pt-safe px-4 pb-0" style="background:#0D1620">
+      <div class="flex items-center justify-between py-3">
+        <button onclick="openSidebar()" class="w-9 h-9 flex items-center justify-center rounded-xl" style="background:#1A2535">
+          <svg width="18" height="14" fill="none"><rect y="0" width="18" height="2" rx="1" fill="#9CB3CC"/><rect y="6" width="14" height="2" rx="1" fill="#9CB3CC"/><rect y="12" width="10" height="2" rx="1" fill="#9CB3CC"/></svg>
+        </button>
+        <div class="brand-mark">SG</div>
+        <div class="flex-1 mx-3 min-w-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="font-bold text-sm truncate">${escHtml(G.projectName)}</div>
+            <span id="save-status" class="text-[11px] flex items-center gap-1 flex-shrink-0" style="color:#6B8099"><span class="save-dot"></span> Saved</span>
+          </div>
+          <div class="text-xs mt-0.5" style="color:#6B8099">${prog}% complete · ${fmt(total)}</div>
+        </div>
+        <button onclick="openSettings()" class="w-9 h-9 flex items-center justify-center rounded-xl" style="background:#1A2535">
+          <svg width="18" height="18" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" stroke="#9CB3CC" stroke-width="2"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M18.36 5.64l1.41-1.41" stroke="#9CB3CC" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <!-- Progress -->
+      <div class="prog-track mb-3"><div class="prog-fill" style="width:${prog}%"></div></div>
+    </div>
+
+    <!-- TAB BAR -->
+    <div class="flex-shrink-0 px-3 pb-2 scroll-x" style="background:#0D1620">
+      <div class="flex gap-2 pb-1">
+        ${SECTIONS.map((s,i)=>`
+          <button class="tab ${i===G.activeSection?'active':''}" onclick="switchSection(${i})">${s.label}</button>
+        `).join('')}
+      </div>
+    </div>
+
+    <!-- CONTENT -->
+    <div id="scroll-area" class="flex-1 scroll-y px-3 pb-4">
+      ${sec.id==='deal' ? renderDealAnalyzer() : sec.type==='rooms' ? renderRoomSection(sec) : renderSection(sec)}
+    </div>
+
+    <!-- FOOTER -->
+    <div class="flex-shrink-0 safe-b px-4 pt-3 pb-2" style="background:#0D1620;border-top:1px solid rgba(255,255,255,.06)">
+      <div class="flex items-center gap-3">
+        <div class="flex-1">
+          <div class="text-xs mb-0.5" style="color:#6B8099">Total Estimate</div>
+          <div class="text-2xl font-black tracking-tight accent">${fmt(total)}</div>
+        </div>
+        <button onclick="exportPackage()" class="px-5 py-3 rounded-xl font-bold text-sm bg-accent text-gray-900 flex items-center gap-2">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24"><path d="M12 3v13m0 0l-4-4m4 4l4-4M5 21h14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Export
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function renderSidebar() {
+  const all = loadAllProjects();
+  const list = document.getElementById('sidebar-list');
+  if (!list) return;
+  if (!all.length) { list.innerHTML='<p class="text-sm px-4 py-6" style="color:#6B8099">No projects yet.</p>'; return; }
+  list.innerHTML = all.map(p=>`
+    <div class="flex items-center gap-2 px-2 py-1.5">
+      <button onclick="switchProject('${p.id}')" class="flex-1 text-left px-3 py-2.5 rounded-xl text-sm font-medium truncate transition-colors ${p.id===G.projectId?'bg-accent text-gray-900':'hover:bg-white/5'}" style="${p.id===G.projectId?'':'color:#9CB3CC'}">
+        ${escHtml(p.name)}
+        <div class="text-xs mt-0.5 ${p.id===G.projectId?'text-gray-700':'text-gray-500'}">${new Date(p.updatedAt||0).toLocaleDateString()}</div>
+      </button>
+    </div>
+  `).join('');
+}
+
+function renderSection(sec) {
+  return sec.groups.map(grp => renderGroup(sec.id, grp, null)).join('');
+}
+
+function renderRoomSection(sec) {
+  const rooms = G.rooms;
+  if (!rooms.length) return `<div class="text-center py-12 text-sm" style="color:#6B8099">No rooms added yet.</div>`;
+  const room = rooms[G.activeRoom] || rooms[0];
+  return `
+    <!-- Room tabs -->
+    <div class="flex gap-2 scroll-x pb-3 -mx-1 px-1">
+      ${rooms.map((r,i)=>`
+        <button class="room-pill ${i===G.activeRoom?'active':''}" onclick="switchRoom(${i})">${escHtml(r.label)}</button>
+      `).join('')}
+      <button onclick="addRoom()" class="room-pill" style="border-style:dashed">+ Add</button>
+    </div>
+    <!-- Room header -->
+    <div class="flex items-center gap-2 mb-3">
+      <span class="font-bold text-base">${escHtml(room.label)}</span>
+      <button onclick="renameRoom(${G.activeRoom})" class="text-xs px-2 py-1 rounded-lg" style="background:#1A2535;color:#6B8099">Rename</button>
+      ${rooms.length>1?`<button onclick="removeRoom(${G.activeRoom})" class="text-xs px-2 py-1 rounded-lg" style="background:#1A2535;color:#EF4444">Remove</button>`:''}
+    </div>
+    ${sec.groups.map(grp=>renderGroup(sec.id, grp, room.id)).join('')}
+  `;
+}
+
+function renderGroup(secId, grp, roomId) {
+  const gKey = roomId ? `${roomId}::${grp.id}` : `${secId}::${grp.id}`;
+  const nanKey = `${gKey}::__nan`;
+  const nanSt = G.items[nanKey]||{checked:false};
+  const expanded = G.expandedGroups[gKey] !== false; // default open
+  // calc group total
+  let grpTotal = 0;
+  let anyChecked = false;
+  const itemIds = getVisibleGroupItemIds(grp, roomId);
+  for (const id of itemIds) {
+    const stKey = roomId ? `${roomId}::${id}` : id;
+    const st = G.items[stKey]||{};
+    if (st.checked) { anyChecked=true; grpTotal += calcLine(id, st.qty, st.costOverride); }
+  }
+  if (nanSt.checked) anyChecked=true;
+
+  const dot = anyChecked ? `<span class="w-2 h-2 rounded-full bg-accent flex-shrink-0"></span>` : '';
+
+  return `
+    <div class="card mb-3 overflow-hidden" data-gkey="${escAttr(gKey)}">
+      <!-- Group header -->
+      <div class="sec-hdr" onclick="toggleGroup('${escAttr(gKey)}')">
+        <div class="flex items-center gap-2 min-w-0">
+          ${dot}
+          <span class="font-bold text-sm truncate">${escHtml(grp.id)}</span>
+        </div>
+        <div class="flex items-center gap-3 flex-shrink-0">
+          ${grpTotal>0?`<span class="accent font-bold text-sm">${fmt(grpTotal)}</span>`:''}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="transform:rotate(${expanded?180:0}deg);transition:transform .2s"><path d="M6 9l6 6 6-6" stroke="#6B8099" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+      ${expanded ? `
+        <div class="px-3 pb-3">
+          <!-- No Action Needed -->
+          <div class="cb-wrap mb-2" onclick="toggleNan('${escAttr(nanKey)}')">
+            <div class="cb-box ${nanSt.checked?'checked':''}">
+              ${nanSt.checked?'<svg width="13" height="10" viewBox="0 0 13 10" fill="none"><path d="M1.5 5L5 8.5L11.5 1.5" stroke="#0F1923" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}
+            </div>
+            <span class="text-sm flex-1" style="color:${nanSt.checked?'#E8EDF2':'#6B8099'}">No Action Needed</span>
+          </div>
+          <!-- Items -->
+          ${itemIds.map(id=>renderItem(id, roomId, nanSt.checked)).join('')}
+          <!-- Add custom item button -->
+          <button onclick="addCustomItem('${escAttr(secId)}','${escAttr(grp.id)}','${roomId||''}')" class="w-full mt-2 py-2 rounded-xl text-xs font-semibold" style="border:1.5px dashed #3A4F68;color:#6B8099">+ Add Item</button>
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderItem(id, roomId, nanActive) {
+  const stKey = roomId ? `${roomId}::${id}` : id;
+  const st = G.items[stKey] || {checked:false,qty:''};
+  const def = DEFAULT_ITEMS[id] || G.customItems.find(x=>x.id===id) || {name:id,cost:0,unit:'ea.'};
+  const cost = st.costOverride !== undefined ? st.costOverride : getItemCost(id);
+  const line = st.checked ? calcLine(id, st.qty, st.costOverride) : 0;
+  const isCustom = !DEFAULT_ITEMS[id];
+  const hasPhotos = (G.photos[stKey]||[]).length > 0;
+
+  return `
+    <div class="card-inner mb-1.5 ${nanActive&&!st.checked?'opacity-40':''}" data-item-id="${escAttr(stKey)}">
+      <div class="cb-wrap" onclick="toggleItem('${escAttr(stKey)}')">
+        <div class="cb-box ${st.checked?'checked':''}">
+          ${st.checked?'<svg width="13" height="10" viewBox="0 0 13 10" fill="none"><path d="M1.5 5L5 8.5L11.5 1.5" stroke="#0F1923" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="text-sm font-medium leading-tight">${escHtml(def.name)}</div>
+          <div class="flex items-center gap-2 mt-1 flex-wrap">
+            <span class="cost-chip">${fmt(cost)} / ${escHtml(def.unit)}</span>
+            ${hasPhotos?`<span class="cost-chip" style="color:#F59E0B">📷 ${G.photos[stKey].length}</span>`:''}
+            ${def.hasYear&&st.year?`<span class="cost-chip">${escHtml(st.year)}</span>`:''}
+          </div>
+        </div>
+        ${line>0?`<span class="font-bold text-sm accent flex-shrink-0">${fmt(line)}</span>`:''}
+      </div>
+      ${st.checked ? `
+        <div class="px-3 pb-3 flex items-center gap-2 flex-wrap">
+          <div class="flex items-center gap-2">
+            <span class="text-xs" style="color:#6B8099">Qty</span>
+            <input type="number" class="qty-input" value="${escHtml(st.qty)}" min="0" step="any"
+              oninput="updateQty('${escAttr(stKey)}',this.value)" onchange="updateQty('${escAttr(stKey)}',this.value)"/>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs" style="color:#6B8099">$/unit</span>
+            <input type="number" class="qty-input" value="${cost}" min="0" step="any" style="width:72px"
+              oninput="updateCostOverride('${escAttr(stKey)}','${escAttr(id)}',this.value)"/>
+          </div>
+          ${def.hasYear?`<input type="text" class="qty-input" style="width:60px" placeholder="Year" value="${escHtml(st.year||'')}" oninput="updateYear('${escAttr(stKey)}',this.value)"/>`:''}
+          <button onclick="addPhoto('${escAttr(stKey)}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1" style="background:#1A2535;color:#9CB3CC">
+            📷 Photo
+          </button>
+          ${isCustom?`<button onclick="deleteCustomItem('${escAttr(id)}')" class="px-2 py-1.5 rounded-lg text-xs" style="color:#EF4444;background:#1A2535">✕</button>`:''}
+        </div>
+        ${renderPhotos(stKey)}
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderPhotos(stKey) {
+  const photos = G.photos[stKey]||[];
+  if (!photos.length) return '';
+  return `
+    <div class="flex gap-2 overflow-x-auto px-3 pb-3 scroll-x">
+      ${photos.map((ph,i)=>`
+        <div class="relative flex-shrink-0">
+          <img src="${ph.dataUrl}" class="photo-thumb cursor-pointer" onclick="openPhotoModal('${escAttr(stKey)}',${i})" alt="photo"/>
+          <button onclick="removePhoto('${escAttr(stKey)}',${i})" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-500 text-white text-xs flex items-center justify-center font-bold">✕</button>
+          ${photoMetadataText(ph)?`<div class="text-xs mt-1 truncate" style="color:#F59E0B;max-width:120px">${escHtml(photoMetadataText(ph))}</div>`:`<button onclick="openPhotoModal('${escAttr(stKey)}',${i})" class="text-xs mt-1" style="color:#6B8099">Add details</button>`}
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderDealAnalyzer() {
+  const d = G.deal;
+  const repairTotal = calcTotal();
+  const arv = parseFloat(d.arv)||0;
+  const purchase = parseFloat(d.purchase)||0;
+  const holding = parseFloat(d.holding)||0;
+  const other = parseFloat(d.other)||0;
+  const totalCost = purchase + repairTotal + holding + other;
+  const profit = arv - totalCost;
+  const margin = arv > 0 ? (profit/arv*100) : 0;
+  const roi = (purchase+other) > 0 ? (profit/(purchase+other+repairTotal)*100) : 0;
+  const maxOffer = arv*0.70 - repairTotal; // 70% rule
+  const dealScore = arv>0 ? Math.min(100, Math.max(0, Math.round(margin*2.5))) : 0;
+  const scoreColor = dealScore>=60?'#22C55E':dealScore>=35?'#F59E0B':'#EF4444';
+  const scoreLabel = dealScore>=60?'Strong Deal':dealScore>=35?'Marginal':'Pass';
+
+  return `
+    <div class="slide-up">
+      <div class="card p-4 mb-4">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-bold text-base">Deal Analyzer</h2>
+          <span class="text-xs px-2.5 py-1 rounded-full font-bold" style="background:${scoreColor}22;color:${scoreColor}">${scoreLabel}</span>
+        </div>
+        <div class="text-xs mb-4" style="color:#6B8099">Enter deal numbers below. Repair estimate auto-fills from your checklist.</div>
+
+        <!-- Inputs -->
+        <div class="space-y-3">
+          <div>
+            <label class="text-xs font-semibold mb-1.5 block" style="color:#9CB3CC">After Repair Value (ARV)</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm" style="color:#6B8099">$</span>
+              <input type="number" class="deal-input pl-7" placeholder="0" value="${d.arv||''}" oninput="updateDeal('arv',this.value)"/>
+            </div>
+          </div>
+          <div>
+            <label class="text-xs font-semibold mb-1.5 block" style="color:#9CB3CC">Purchase Price</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm" style="color:#6B8099">$</span>
+              <input type="number" class="deal-input pl-7" placeholder="0" value="${d.purchase||''}" oninput="updateDeal('purchase',this.value)"/>
+            </div>
+          </div>
+          <div class="flex gap-3">
+            <div class="flex-1">
+              <label class="text-xs font-semibold mb-1.5 block" style="color:#9CB3CC">Holding Costs</label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm" style="color:#6B8099">$</span>
+                <input type="number" class="deal-input pl-7" placeholder="0" value="${d.holding||''}" oninput="updateDeal('holding',this.value)"/>
+              </div>
+            </div>
+            <div class="flex-1">
+              <label class="text-xs font-semibold mb-1.5 block" style="color:#9CB3CC">Other Costs</label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm" style="color:#6B8099">$</span>
+                <input type="number" class="deal-input pl-7" placeholder="0" value="${d.other||''}" oninput="updateDeal('other',this.value)"/>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Results -->
+      ${arv>0||purchase>0 ? `
+      <div class="card p-4 mb-4">
+        <h3 class="font-bold text-sm mb-3" style="color:#9CB3CC">Cost Breakdown</h3>
+        <div class="space-y-2">
+          ${dealRow('Purchase Price', purchase, false)}
+          ${dealRow('Repair Estimate', repairTotal, false, true)}
+          ${dealRow('Holding Costs', holding, false)}
+          ${dealRow('Other Costs', other, false)}
+          <div class="h-px my-2" style="background:#3A4F68"></div>
+          ${dealRow('Total Cost Basis', totalCost, false)}
+          ${dealRow('Projected Profit', profit, profit<0)}
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-3 mb-4">
+        ${metricCard('Profit Margin', margin.toFixed(1)+'%', margin>=15?'#22C55E':margin>=10?'#F59E0B':'#EF4444')}
+        ${metricCard('ROI', roi.toFixed(1)+'%', roi>=20?'#22C55E':roi>=12?'#F59E0B':'#EF4444')}
+        ${metricCard('Deal Score', dealScore+'/100', scoreColor)}
+      </div>
+
+      <div class="card p-4 mb-4">
+        <h3 class="font-bold text-sm mb-2" style="color:#9CB3CC">70% Rule Analysis</h3>
+        <p class="text-xs mb-2" style="color:#6B8099">Max offer = ARV × 70% − Repairs</p>
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-semibold">Max Offer</span>
+          <span class="font-black text-lg ${maxOffer>0?'accent':'text-red-400'}">${fmt(Math.max(0,maxOffer))}</span>
+        </div>
+        ${purchase>0?`
+        <div class="mt-2 flex items-center gap-2">
+          <div class="flex-1 prog-track">
+            <div class="prog-fill" style="width:${Math.min(100,maxOffer>0?Math.round(purchase/maxOffer*100):100)}%;background:${purchase<=maxOffer?'linear-gradient(90deg,#22C55E,#86EFAC)':'linear-gradient(90deg,#EF4444,#FCA5A5)'}"></div>
+          </div>
+          <span class="text-xs font-semibold ${purchase<=maxOffer?'text-green-400':'text-red-400'}">${purchase<=maxOffer?'✓ Under max':'✗ Over max'}</span>
+        </div>`:''}
+      </div>
+      ` : `
+      <div class="card p-6 text-center" style="color:#6B8099">
+        <div class="text-3xl mb-3">📊</div>
+        <div class="text-sm">Enter ARV and purchase price to analyze this deal.</div>
+        <div class="text-xs mt-2" style="color:#3A4F68">Your repair checklist total of <span class="accent">${fmt(repairTotal)}</span> will be included automatically.</div>
+      </div>
+      `}
+    </div>
+  `;
+}
+
+function dealRow(label, val, negative, isRepair) {
+  return `
+    <div class="flex items-center justify-between py-1">
+      <span class="text-sm ${isRepair?'accent font-semibold':''}" style="${isRepair?'':'color:#9CB3CC'}">${escHtml(label)}${isRepair?' (from checklist)':''}</span>
+      <span class="font-bold text-sm ${negative?'text-red-400':isRepair?'accent':''}">${negative?'–':''}${fmt(Math.abs(val))}</span>
+    </div>
+  `;
+}
+
+function metricCard(label, val, color) {
+  return `
+    <div class="card p-3 text-center">
+      <div class="font-black text-xl" style="color:${color}">${val}</div>
+      <div class="text-xs mt-1" style="color:#6B8099">${label}</div>
+    </div>
+  `;
+}
+
+// ============================================================
+// ACTIONS
+// ============================================================
+function switchSection(i) { G.activeSection=i; saveProjects(); render(); document.getElementById('scroll-area')?.scrollTo(0,0); }
+function switchRoom(i) { G.activeRoom=i; render(); }
+
+function toggleGroup(gKey) {
+  G.expandedGroups[gKey] = G.expandedGroups[gKey]===false ? true : false;
+  scheduleSave();
+  render();
+}
+
+function toggleItem(stKey) {
+  if (!G.items[stKey]) G.items[stKey]={checked:false,qty:''};
+  const st = G.items[stKey];
+  st.checked = !st.checked;
+  if (!st.checked) st.qty='';
+  scheduleSave(); render();
+  if (st.checked) setTimeout(()=>document.querySelector(`[data-item-id="${CSS.escape(stKey)}"] .qty-input`)?.focus(),50);
+}
+
+function toggleNan(nanKey) {
+  if (!G.items[nanKey]) G.items[nanKey]={checked:false,qty:'1'};
+  G.items[nanKey].checked = !G.items[nanKey].checked;
+  scheduleSave(); render();
+}
+
+function updateQty(stKey, val) {
+  if (!G.items[stKey]) G.items[stKey]={checked:true,qty:''};
+  G.items[stKey].qty = val;
+  scheduleSave();
+  updateTotalsInPlace(stKey);
+}
+
+function updateCostOverride(stKey, id, val) {
+  if (!G.items[stKey]) G.items[stKey]={checked:true,qty:''};
+  const n = parseFloat(val);
+  if (!isNaN(n) && n>=0) G.items[stKey].costOverride = n;
+  scheduleSave(); updateTotalsInPlace(stKey);
+}
+
+function updateYear(stKey, val) {
+  if (!G.items[stKey]) G.items[stKey]={checked:true,qty:''};
+  G.items[stKey].year = val;
+  scheduleSave();
+}
+
+function updateDeal(field, val) {
+  G.deal[field] = parseFloat(val)||0;
+  scheduleSave(); render();
+}
+
+function updateTotalsInPlace(changedKey) {
+  // Update total in footer
+  const total = calcTotal();
+  const prog = calcProgress();
+  const totalEl = document.querySelector('.text-2xl.font-black');
+  if (totalEl) totalEl.textContent = fmt(total);
+  const progEl = document.querySelector('.text-xs.mt-0\\.5');
+  if (progEl) progEl.textContent = `${prog}% complete · ${fmt(total)}`;
+  const progFill = document.querySelector('.prog-fill');
+  if (progFill) progFill.style.width = prog+'%';
+  // Update item line total
+  const card = document.querySelector(`[data-item-id="${CSS.escape(changedKey)}"]`);
+  if (card) {
+    const st = G.items[changedKey]||{};
+    const id = changedKey.includes('::') ? changedKey.split('::').pop() : changedKey;
+    const line = calcLine(id, st.qty, st.costOverride);
+    const lineEl = card.querySelector('.accent.font-bold.text-sm.flex-shrink-0');
+    if (lineEl) lineEl.textContent = line>0 ? fmt(line) : '';
+  }
+}
+
+// Rooms
+function addRoom() {
+  openModal('Add Room', 'e.g. Bathroom 3', `Bathroom ${G.rooms.length+1}`, name => {
+    const id = `room_${Date.now()}`;
+    G.rooms.push({id, label:name, type:'bathroom'});
+    G.activeRoom = G.rooms.length-1;
+    ensureItemStates();
+    saveProjects(); render();
+  });
+}
+function renameRoom(i) {
+  openModal('Rename Room', '', G.rooms[i].label, name => {
+    G.rooms[i].label = name;
+    saveProjects(); render();
+  });
+}
+function removeRoom(i) {
+  if (!confirm(`Remove "${G.rooms[i].label}"? All data will be lost.`)) return;
+  const room = G.rooms[i];
+  // Remove all item states for this room
+  for (const key of Object.keys(G.items)) {
+    if (key.startsWith(room.id+'::')) delete G.items[key];
+  }
+  G.rooms.splice(i,1);
+  G.activeRoom = Math.min(G.activeRoom, G.rooms.length-1);
+  saveProjects(); render();
+}
+
+// Custom items
+function addCustomItem(secId, groupId, roomId) {
+  openModal('New Item Name', 'e.g. Extra Work', '', name => {
+    if (!name.trim()) return;
+    const id = `custom_${Date.now()}`;
+    const item = {id, name:name.trim(), cost:0, unit:'ea.', section:secId, group:groupId, roomId:roomId||null};
+    G.customItems.push(item);
+    rebuildCustomItemsIntoSections();
+    const stKey = roomId ? `${roomId}::${id}` : id;
+    G.items[stKey] = {checked:false, qty:''};
+    saveProjects(); render();
+    toast('Item added');
+  });
+}
+
+function deleteCustomItem(id) {
+  if (!confirm('Delete this item?')) return;
+  G.customItems = G.customItems.filter(x=>x.id!==id);
+  G.deletedItems.push(id);
+  rebuildCustomItemsIntoSections();
+  saveProjects(); render();
+}
+
+// Photos
+function addPhoto(stKey) {
+  const input = document.createElement('input');
+  input.type='file'; input.accept='image/*'; input.capture='environment';
+  input.style.cssText='position:fixed;top:-9999px;opacity:0;pointer-events:none';
+  document.body.appendChild(input);
+  input.onchange = async () => {
+    document.body.removeChild(input);
+    if (!input.files||!input.files.length) return;
+    if (!G.photos[stKey]) G.photos[stKey]=[];
+    for (const file of Array.from(input.files)) {
+      const dataUrl = await compressImage(file);
+      G.photos[stKey].push({name:file.name, dataUrl, serial:'', model:'', mfgDate:'', note:''});
+    }
+    saveProjects(); render();
+    toast('Photo added - tap thumbnail for details');
+  };
+  input.click();
+}
+
+function removePhoto(stKey, idx) {
+  if (!confirm('Remove this photo?')) return;
+  if (G.photos[stKey]) G.photos[stKey].splice(idx,1);
+  saveProjects(); render();
+}
+
+let _openPhotoRef = null;
+function openPhotoModal(stKey, idx) {
+  const ph = (G.photos[stKey]||[])[idx];
+  if (!ph) return;
+  _openPhotoRef = {stKey, idx};
+  document.getElementById('photo-modal-img').src = ph.dataUrl;
+  const serialEl = document.getElementById('photo-modal-serial');
+  serialEl.innerHTML = photoMetadataText(ph)
+    ? `<span style="color:#F59E0B;font-weight:700">${escHtml(photoMetadataText(ph))}</span>`
+    : `<span style="color:#6B8099">Add optional serial, model, manufacture date, or equipment note below.</span>`;
+  setPhotoMetaInputs(ph);
+  document.getElementById('photo-modal-wrap').classList.add('open');
+}
+function closePhotoModal() {
+  document.getElementById('photo-modal-wrap').classList.remove('open');
+  _openPhotoRef = null;
+}
+
+function setPhotoMetaInputs(ph) {
+  const fields = {serial:'photo-meta-serial', model:'photo-meta-model', mfgDate:'photo-meta-mfg', note:'photo-meta-note'};
+  Object.entries(fields).forEach(([key,id])=>{ const el=document.getElementById(id); if(el) el.value=ph[key]||''; });
+}
+
+function updateOpenPhotoMeta(field, value) {
+  if (!_openPhotoRef) return;
+  const ph = (G.photos[_openPhotoRef.stKey]||[])[_openPhotoRef.idx];
+  if (!ph) return;
+  ph[field] = value;
+  const serialEl = document.getElementById('photo-modal-serial');
+  if (serialEl) {
+    serialEl.innerHTML = photoMetadataText(ph)
+      ? `<span style="color:#F59E0B;font-weight:700">${escHtml(photoMetadataText(ph))}</span>`
+      : `<span style="color:#6B8099">Add optional serial, model, manufacture date, or equipment note below.</span>`;
+  }
+  scheduleSave();
+}
+
+function photoMetadataText(ph) {
+  const parts = [];
+  if (ph.serial) parts.push(`SN: ${ph.serial}`);
+  if (ph.model) parts.push(`Model: ${ph.model}`);
+  if (ph.mfgDate) parts.push(`Mfg: ${ph.mfgDate}`);
+  if (ph.note) parts.push(ph.note);
+  return parts.join(' | ');
+}
+
+async function compressImage(file) {
+  return new Promise(res=>{
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const MAX=1200;
+        let {width:w,height:h} = img;
+        if (w>MAX||h>MAX) { const r=MAX/Math.max(w,h); w=Math.round(w*r); h=Math.round(h*r); }
+        canvas.width=w; canvas.height=h;
+        canvas.getContext('2d').drawImage(img,0,0,w,h);
+        res(canvas.toDataURL('image/jpeg',0.82));
+      };
+      img.src=e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// Projects
+function newProject() {
+  closeSidebar();
+  openModal('Project Name', 'e.g. 123 Main St', '', name => {
+    saveProjects();
+    G.projectId = `proj_${Date.now()}`;
+    G.projectName = name||'New Estimate';
+    G.projectInfo = {...EMPTY_PROJECT_INFO, address:name||''};
+    G.activeSection=0; G.expandedGroups={}; G.items={};
+    G.rooms=[{id:'bath_1',label:'Bathroom 1',type:'bathroom'},{id:'bath_2',label:'Bathroom 2',type:'bathroom'}];
+    G.activeRoom=0; G.photos={}; G.deal={arv:0,purchase:0,holding:0,other:0};
+    G.customItems=[]; G.deletedItems=[];
+    ensureItemStates(); saveProjects(); render();
+  });
+}
+
+function switchProject(id) {
+  saveProjects();
+  const all = loadAllProjects();
+  const snap = all.find(p=>p.id===id);
+  if (snap) { loadProject(snap); render(); }
+  closeSidebar();
+}
+
+function deleteProject() {
+  if (!confirm(`Delete "${G.projectName}"? This cannot be undone.`)) return;
+  closeSettings();
+  let all = loadAllProjects().filter(p=>p.id!==G.projectId);
+  try { localStorage.setItem(LS_PROJECTS, JSON.stringify(all)); } catch{}
+  if (all.length) { loadProject(all[0]); }
+  else {
+    G.projectId=`proj_${Date.now()}`; G.projectName='New Estimate';
+    G.projectInfo={...EMPTY_PROJECT_INFO};
+    G.activeSection=0; G.expandedGroups={}; G.items={};
+    G.rooms=[{id:'bath_1',label:'Bathroom 1',type:'bathroom'},{id:'bath_2',label:'Bathroom 2',type:'bathroom'}];
+    G.activeRoom=0; G.photos={}; G.deal={arv:0,purchase:0,holding:0,other:0};
+    G.customItems=[]; G.deletedItems=[];
+    ensureItemStates(); saveProjects();
+  }
+  render();
+}
+
+// Settings
+function openSettings() {
+  refreshPriceStatus();
+  populateProjectInfoForm();
+  document.getElementById('settings-overlay').classList.remove('hidden');
+  document.getElementById('settings-sheet').style.transform='translateY(0)';
+}
+function closeSettings() {
+  document.getElementById('settings-overlay').classList.add('hidden');
+  document.getElementById('settings-sheet').style.transform='translateY(100%)';
+}
+function refreshPriceStatus() {
+  const count = Object.keys(G.priceOverrides).length;
+  const el = document.getElementById('price-status');
+  const btn = document.getElementById('reset-prices-btn');
+  if (count>0) {
+    el.textContent=`Custom prices active — ${count} item${count!==1?'s':''} overridden`;
+    el.style.cssText='background:#F59E0B22;color:#F59E0B';
+    btn.classList.remove('hidden');
+  } else {
+    el.textContent='Using default prices';
+    el.style.cssText='background:#1A2535;color:#6B8099';
+    btn.classList.add('hidden');
+  }
+}
+function resetPrices() {
+  if (!confirm('Reset all prices to defaults?')) return;
+  G.priceOverrides={}; savePrices(); refreshPriceStatus(); render();
+}
+
+function populateProjectInfoForm() {
+  const info = {...EMPTY_PROJECT_INFO, ...(G.projectInfo||{})};
+  const set = (id, val) => { const el=document.getElementById(id); if (el) el.value=val||''; };
+  set('project-address', info.address);
+  set('project-inspector', info.inspector);
+  set('project-date', info.inspectionDate);
+  set('project-occupancy', info.occupancy);
+  set('project-notes', info.notes);
+}
+
+function updateProjectInfo(field, value) {
+  G.projectInfo = {...EMPTY_PROJECT_INFO, ...(G.projectInfo||{}), [field]:value};
+  scheduleSave();
+}
+
+document.getElementById('price-csv-input').addEventListener('change', e=>{
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    const rows=parseCSV(ev.target.result);
+    let updated=0;
+    rows.forEach(row=>{
+      const id=row.id?.trim(); const cost=parseFloat(row.cost);
+      if(id&&!isNaN(cost)&&cost>=0){ G.priceOverrides[id]=cost; updated++; }
+    });
+    savePrices(); refreshPriceStatus(); render();
+    toast(`${updated} price${updated!==1?'s':''} updated`);
+  };
+  reader.readAsText(file); e.target.value='';
+});
+
+function parseCSV(text) {
+  const lines=text.split('\n').map(l=>l.trim()).filter(Boolean);
+  if(!lines.length) return [];
+  const headers=lines[0].split(',').map(h=>h.replace(/^"|"$/g,'').trim());
+  return lines.slice(1).map(line=>{
+    const vals=[]; let cur='',inQ=false;
+    for(const ch of line){
+      if(ch==='"'){inQ=!inQ;}
+      else if(ch===','&&!inQ){vals.push(cur.trim());cur='';}
+      else cur+=ch;
+    }
+    vals.push(cur.trim());
+    const obj={};
+    headers.forEach((h,i)=>{ obj[h]=(vals[i]||'').replace(/^"|"$/g,''); });
+    return obj;
+  });
+}
+
+// Sidebar
+function openSidebar() {
+  document.getElementById('sidebar').style.transform='translateX(0)';
+  document.getElementById('overlay').classList.remove('hidden');
+  renderSidebar();
+}
+function closeSidebar() {
+  document.getElementById('sidebar').style.transform='translateX(-100%)';
+  document.getElementById('overlay').classList.add('hidden');
+}
+
+// Modal
+let _modalCb = null;
+function openModal(title, placeholder, value, cb) {
+  _modalCb=cb;
+  document.getElementById('modal-title').textContent=title;
+  const inp=document.getElementById('modal-input');
+  inp.placeholder=placeholder; inp.value=value;
+  document.getElementById('modal-wrap').classList.add('open');
+  setTimeout(()=>inp.focus(),80);
+}
+function closeModal() { document.getElementById('modal-wrap').classList.remove('open'); _modalCb=null; }
+function confirmModal() {
+  const val=document.getElementById('modal-input').value.trim();
+  if(_modalCb) _modalCb(val);
+  closeModal();
+}
+
+// Rename project (tap on name)
+function renameProject() {
+  openModal('Rename Project','e.g. 123 Main St',G.projectName,name=>{
+    if(!name) return;
+    G.projectName=name; saveProjects(); render();
+  });
+}
+
+// Toast
+let _toastTimer;
+function toast(msg) {
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer=setTimeout(()=>el.classList.remove('show'),2200);
+}
+
+// ============================================================
+// EXPORT
+// ============================================================
+async function exportPackage() {
+  toast('Building export…');
+  try {
+    if (typeof XLSX === 'undefined') { alert('Excel export library is not loaded yet. Reconnect or wait for the CDN script, then try again.'); return; }
+    const wb = XLSX.utils.book_new();
+    const ws = {};
+    const merges = [];
+    const colWidths=[{wch:36},{wch:18},{wch:12},{wch:8},{wch:14}];
+    ws['!cols']=colWidths;
+
+    let row=0;
+    const s=(font,bg,align,border)=>{
+      const st={font:{...font},fill:{fgColor:{rgb:bg||'FFFFFF'}},alignment:{wrapText:true,...(align||{})}};
+      if(border) st.border=border;
+      return st;
+    };
+    const cell=(r,c,v,style,fmt)=>{
+      const addr=XLSX.utils.encode_cell({r,c});
+      ws[addr]={v,t:typeof v==='number'?'n':'s',s:style||{}};
+      if(fmt) ws[addr].z=fmt;
+    };
+    const merge=(r,c1,c2)=>merges.push({s:{r,c:c1},e:{r,c:c2}});
+
+    // Title
+    cell(row,0,'SPARK HOMES — REPAIR ESTIMATE',s({bold:true,sz:14,color:{rgb:'FFFFFF'}},'0F1923',{horizontal:'center'}));
+    merge(row,0,4); row++;
+    cell(row,0,`${G.projectName}   •   ${new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}`,
+      s({sz:10,color:{rgb:'6B8099'}},'1A2535',{horizontal:'center'}));
+    merge(row,0,4); row++; row++;
+
+    const thin={top:{style:'thin',color:{rgb:'3A4F68'}},bottom:{style:'thin',color:{rgb:'3A4F68'}},left:{style:'thin',color:{rgb:'3A4F68'}},right:{style:'thin',color:{rgb:'3A4F68'}}};
+    const info={...EMPTY_PROJECT_INFO,...(G.projectInfo||{})};
+    [
+      ['Project Name', G.projectName],
+      ['Property Address', info.address],
+      ['Inspector', info.inspector],
+      ['Inspection Date', info.inspectionDate],
+      ['Occupancy Status', info.occupancy],
+      ['General Notes', info.notes]
+    ].filter(([,v])=>String(v||'').trim()).forEach(([label,value])=>{
+      cell(row,0,label,s({bold:true,sz:10,color:{rgb:'9CB3CC'}},'1A2535',{},thin));
+      cell(row,1,value,s({sz:10,color:{rgb:'E8EDF2'}},'0F1923',{},thin));
+      merge(row,1,4);
+      for(let c=2;c<5;c++) cell(row,c,'',s({},'0F1923',{},thin));
+      row++;
+    });
+    row++;
+
+    const writeSection=(label, rows)=>{
+      if(!rows.length) return;
+      cell(row,0,label.toUpperCase(),s({bold:true,sz:11,color:{rgb:'FFFFFF'}},'141F2C'));
+      for(let c=1;c<5;c++) cell(row,c,'',s({},'141F2C'));
+      merge(row,0,4); row++;
+      ['Repair Item','Unit','Unit Cost','Qty','Line Total'].forEach((h,c)=>
+        cell(row,c,h,s({bold:true,sz:10,color:{rgb:'9CB3CC'}},'1A2535',{horizontal:c>=2?'right':'left'},thin)));
+      row++;
+      let secTot=0;
+      rows.forEach(({name,unit,cost,qty,line,year})=>{
+        const rs=s({sz:10,color:{rgb:'E8EDF2'}},'0F1923',{},thin);
+        cell(row,0,name+(year?` (${year})`:''),(rs)); cell(row,1,unit,rs);
+        cell(row,2,cost,s({sz:10},'0F1923',{horizontal:'right'},thin),'"$"#,##0.00');
+        cell(row,3,parseFloat(qty)||0,s({sz:10},'0F1923',{horizontal:'right'},thin));
+        cell(row,4,line,s({sz:10,color:{rgb:'F59E0B'}},'0F1923',{horizontal:'right'},thin),'"$"#,##0');
+        secTot+=line; row++;
+      });
+      const ts=s({bold:true,sz:10,color:{rgb:'F59E0B'}},'1A2535',{},thin);
+      cell(row,0,`${label} Subtotal`,ts); merge(row,0,3);
+      for(let c=1;c<4;c++) cell(row,c,'',ts);
+      cell(row,4,secTot,s({bold:true,sz:10,color:{rgb:'F59E0B'}},'1A2535',{horizontal:'right'},thin),'"$"#,##0');
+      row++; row++;
+    };
+
+    for(const sec of SECTIONS){
+      if(sec.id==='deal') continue;
+      if(sec.type==='rooms'){
+        for(const room of G.rooms){
+          const rows=[];
+          for(const grp of sec.groups){
+            const nanKey=`${room.id}::${grp.id}::__nan`;
+            if(G.items[nanKey]?.checked) continue;
+            for(const id of getVisibleGroupItemIds(grp, room.id)){
+              const stKey=`${room.id}::${id}`;
+              const st=G.items[stKey]||{};
+              if(st.checked&&parseFloat(st.qty)>0){
+                const def=DEFAULT_ITEMS[id]||G.customItems.find(x=>x.id===id)||{name:id,unit:'ea.',cost:0};
+                const cost=st.costOverride!==undefined?st.costOverride:getItemCost(id);
+                rows.push({name:def.name,unit:def.unit,cost,qty:st.qty,line:calcLine(id,st.qty,st.costOverride),year:st.year||''});
+              }
+            }
+          }
+          writeSection(room.label, rows);
+        }
+      } else {
+        const rows=[];
+        for(const grp of sec.groups){
+          const nanKey=`${sec.id}::${grp.id}::__nan`;
+          if(G.items[nanKey]?.checked) continue;
+          for(const id of getVisibleGroupItemIds(grp, null)){
+            const st=G.items[id]||{};
+            if(st.checked&&parseFloat(st.qty)>0){
+              const def=DEFAULT_ITEMS[id]||G.customItems.find(x=>x.id===id)||{name:id,unit:'ea.',cost:0};
+              const cost=st.costOverride!==undefined?st.costOverride:getItemCost(id);
+              rows.push({name:def.name,unit:def.unit,cost,qty:st.qty,line:calcLine(id,st.qty,st.costOverride),year:st.year||''});
+            }
+          }
+        }
+        writeSection(sec.label, rows);
+      }
+    }
+
+    const grand=calcTotal();
+    cell(row,0,'TOTAL ESTIMATE',s({bold:true,sz:14,color:{rgb:'0F1923'}},'F59E0B',{horizontal:'center'}));
+    merge(row,0,3); for(let c=1;c<4;c++) cell(row,c,'',s({},'F59E0B'));
+    cell(row,4,grand,s({bold:true,sz:14,color:{rgb:'0F1923'}},'F59E0B',{horizontal:'right'}),'"$"#,##0');
+
+    // Deal tab
+    const d=G.deal;
+    if(d.arv||d.purchase){
+      const ws2={};
+      let r2=0;
+      const dc=(rr,cc,vv,style,fmt)=>{
+        const addr = XLSX.utils.encode_cell({r:rr,c:cc});
+        ws2[addr] = {v:vv,t:typeof vv==='number'?'n':'s',s:style||{}};
+        if(fmt) ws2[addr].z = fmt;
+      };
+      dc(r2,0,'DEAL ANALYSIS',s({bold:true,sz:14,color:{rgb:'FFFFFF'}},'0F1923',{horizontal:'center'})); r2++;
+      dc(r2,0,G.projectName,s({sz:10,color:{rgb:'6B8099'}},'1A2535',{horizontal:'center'})); r2++; r2++;
+      [['ARV',d.arv||0],['Purchase Price',d.purchase||0],['Repair Estimate',grand],['Holding Costs',d.holding||0],['Other Costs',d.other||0]].forEach(([k,v])=>{
+        dc(r2,0,k,s({bold:true,sz:10},'1A2535')); dc(r2,1,v,s({sz:10},'0F1923',{horizontal:'right'}),'"$"#,##0'); r2++;
+      });
+      r2++;
+      const totalCost=(d.purchase||0)+grand+(d.holding||0)+(d.other||0);
+      const profit=(d.arv||0)-totalCost;
+      const margin=d.arv?profit/d.arv*100:0;
+      dc(r2,0,'Total Cost Basis',s({bold:true,sz:10},'1A2535')); dc(r2,1,totalCost,s({bold:true,sz:10},'1A2535',{horizontal:'right'}),'"$"#,##0'); r2++;
+      dc(r2,0,'Projected Profit',s({bold:true,sz:10,color:{rgb:profit>=0?'22C55E':'EF4444'}},'1A2535')); dc(r2,1,profit,s({bold:true,sz:10,color:{rgb:profit>=0?'22C55E':'EF4444'}},'1A2535',{horizontal:'right'}),'"$"#,##0'); r2++;
+      dc(r2,0,'Margin',s({bold:true,sz:10},'1A2535')); dc(r2,1,parseFloat(margin.toFixed(1)),s({bold:true,sz:10},'1A2535',{horizontal:'right'}),'0.0"%"'); r2++;
+      dc(r2,0,'70% Rule Max Offer',s({bold:true,sz:10},'1A2535')); dc(r2,1,Math.max(0,(d.arv||0)*0.7-grand),s({bold:true,sz:10},'1A2535',{horizontal:'right'}),'"$"#,##0');
+      ws2['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:r2,c:1}});
+      ws2['!cols']=[{wch:22},{wch:14}];
+      XLSX.utils.book_append_sheet(wb,ws2,'Deal Analysis');
+    }
+
+    const photoRows = buildPhotoManifestRows();
+    if (photoRows.length) {
+      const ws3 = XLSX.utils.aoa_to_sheet([
+        ['Related Repair Item','Original Filename','Export Filename','Serial','Model','Manufacture Date','Note'],
+        ...photoRows.map(r=>[r.itemName,r.originalName,r.exportName,r.serial,r.model,r.mfgDate,r.note])
+      ]);
+      ws3['!cols']=[{wch:32},{wch:26},{wch:30},{wch:20},{wch:20},{wch:18},{wch:36}];
+      XLSX.utils.book_append_sheet(wb,ws3,'Photo Metadata');
+    }
+
+    ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:row,c:4}});
+    ws['!merges']=merges;
+    XLSX.utils.book_append_sheet(wb,ws,'Estimate');
+
+    const baseName=`Spark-Estimate-${safeFileName(info.address||G.projectName)}-${new Date().toISOString().split('T')[0]}`;
+    const photoEntries=Object.entries(G.photos).filter(([,arr])=>arr?.length>0);
+
+    if(!photoEntries.length){
+      XLSX.writeFile(wb,`${baseName}.xlsx`);
+      toast('Exported!');
+      return;
+    }
+
+    if (typeof JSZip === 'undefined') { alert('ZIP export library is not loaded yet. Reconnect or wait for the CDN script, then try again.'); return; }
+    const zip=new JSZip();
+    zip.file(`${baseName}.xlsx`,XLSX.write(wb,{bookType:'xlsx',type:'array'}));
+    const folder=zip.folder('photos');
+    const manifest = ['related_repair_item,original_filename,export_filename,serial,model,manufacture_date,note'];
+    photoEntries.forEach(([stKey,photos])=>{
+      const itemName=getItemDisplayName(stKey);
+      const prefix=safeFileName(itemName).slice(0,30);
+      photos.forEach((ph,i)=>{
+        const ext=(ph.dataUrl.split(';')[0].split('/')[1]||'jpg').replace('jpeg','jpg');
+        const exportName=`${prefix}_${i+1}.${ext}`;
+        folder.file(exportName,ph.dataUrl.split(',')[1],{base64:true});
+        manifest.push([itemName,ph.name||'',exportName,ph.serial||'',ph.model||'',ph.mfgDate||'',ph.note||''].map(csvCell).join(','));
+      });
+    });
+    zip.file('photo-manifest.csv',manifest.join('\n'));
+    const blob=await zip.generateAsync({type:'blob'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob); a.download=`${baseName}.zip`;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a); URL.revokeObjectURL(a.href);
+    toast('Exported with photos!');
+  } catch(err) {
+    console.error(err);
+    toast('Export failed — check console');
+  }
+}
+
+function getItemDisplayName(stKey) {
+  const id=stKey.includes('::')?stKey.split('::').pop():stKey;
+  const def=DEFAULT_ITEMS[id]||G.customItems.find(x=>x.id===id);
+  return def?.name || stKey;
+}
+
+function safeFileName(value) {
+  return String(value||'project').trim().replace(/[^a-z0-9]+/gi,'_').replace(/^_+|_+$/g,'').slice(0,60) || 'project';
+}
+
+function csvCell(value) {
+  const s=String(value||'');
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s;
+}
+
+function buildPhotoManifestRows() {
+  const rows=[];
+  Object.entries(G.photos||{}).forEach(([stKey,photos])=>{
+    if(!photos?.length) return;
+    const itemName=getItemDisplayName(stKey);
+    const prefix=safeFileName(itemName).slice(0,30);
+    photos.forEach((ph,i)=>{
+      const ext=(ph.dataUrl?.split(';')[0].split('/')[1]||'jpg').replace('jpeg','jpg');
+      rows.push({
+        itemName,
+        originalName:ph.name||'',
+        exportName:`${prefix}_${i+1}.${ext}`,
+        serial:ph.serial||'',
+        model:ph.model||'',
+        mfgDate:ph.mfgDate||'',
+        note:ph.note||''
+      });
+    });
+  });
+  return rows;
+}
+
+// ============================================================
+// UTILS
+// ============================================================
+function escHtml(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escAttr(s) { return String(s||'').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+// ============================================================
+// BOOT
+// ============================================================
+(function boot(){
+  loadPrices();
+  const all=loadAllProjects();
+  if(all.length){ loadProject(all[0]); }
+  else {
+    G.projectId=`proj_${Date.now()}`; G.projectName='New Estimate';
+    G.projectInfo={...EMPTY_PROJECT_INFO};
+    G.rooms=[{id:'bath_1',label:'Bathroom 1',type:'bathroom'},{id:'bath_2',label:'Bathroom 2',type:'bathroom'}];
+    ensureItemStates(); saveProjects();
+  }
+  render();
+  window.addEventListener('visibilitychange',()=>{if(document.hidden) saveProjects();});
+  window.addEventListener('pagehide',saveProjects);
+  window.addEventListener('freeze',saveProjects);
+})();
+</script>
+</body>
+</html>
